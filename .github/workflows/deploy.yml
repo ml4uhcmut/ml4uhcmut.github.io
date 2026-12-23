@@ -36,6 +36,7 @@ jobs:
     if: github.repository == 'ml4uhcmut/ml4uhcmut.github.io' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       pages: write
       id-token: write
     concurrency: pages
@@ -43,6 +44,23 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      # While the Pages source is a branch, GitHub also publishes the README after every push.
+      # The last deployment is the one visitors get, so this one goes second.
+      - name: Wait for the branch build to finish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in $(seq 60); do
+            status=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA&event=dynamic" \
+              --jq '[.workflow_runs[] | select(.path == "dynamic/pages/pages-build-deployment")][0].status // "none"') || status=unknown
+            echo "Branch build: $status"
+            if [ "$status" = completed ]; then exit 0; fi
+            # No branch build within a minute: the Pages source is GitHub Actions.
+            if [ "$status" = none ] && [ "$attempt" -ge 6 ]; then exit 0; fi
+            sleep 10
+          done
+          echo "::warning::The branch build is still running. Publishing the redirects now."
+
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5

@@ -37,5 +37,6 @@ for (const section of sections) {
   const directory = join(output, section);
   mkdirSync(directory, { recursive: true });
   writeFileSync(join(directory, "index.html"), html);
-  if (section) writeFileSync(join(output, `${section}.html`), html);
+  // Pages serves 404.html for every other address, so older links lead to the new homepage.
+  writeFileSync(join(output, `${section || "404"}.html`), html);
 }
